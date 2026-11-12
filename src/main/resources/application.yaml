@@ -1,6 +1,31 @@
 spring:
+  main:
+    banner-mode: off
   application:
     name: finance backend
   mongodb:
     uri: mongodb+srv://${MONGO_USER}:${MONGO_USER_PASSWORD}@${MONGO_CLUSTER}.mongodb.net/
     database: ${MONGO_DATABASE}
+
+server:
+  port: 8000
+
+app:
+  keycloak:
+    base-url: ${KEYCLOAK_BASE_URL:http://localhost:8081}
+    realm: ${KEYCLOAK_REALM:finance}
+    client-id: ${KEYCLOAK_CLIENT_ID:finance-backend}
+    client-secret: ${KEYCLOAK_CLIENT_SECRET:}
+    public-key: ${KEYCLOAK_PUBLIC_KEY}
+    backend-url: ${BACKEND_URL:http://localhost:8000}
+    frontend-url: ${FRONTEND_URL:http://localhost:4200}
+    frontend-home-path: ${FRONTEND_HOME_PATH:/mainTable}
+    frontend-login-path: ${FRONTEND_LOGIN_PATH:/login}
+    cookie-secure: ${COOKIE_SECURE:false}
+    cookies:
+      access-token: ${COOKIE_ACCESS_TOKEN:access_token}
+      refresh-token: ${COOKIE_REFRESH_TOKEN:refresh_token}
+      id-token: ${COOKIE_ID_TOKEN:id_token}
+      oauth-state: ${COOKIE_OAUTH_STATE:oauth_state}
+      oauth-verifier: ${COOKIE_OAUTH_VERIFIER:oauth_verifier}
+      oauth-redirect: ${COOKIE_OAUTH_REDIRECT:oauth_redirect}
