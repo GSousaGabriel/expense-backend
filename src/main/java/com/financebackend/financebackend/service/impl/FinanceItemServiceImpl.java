@@ -1,0 +1,75 @@
+package com.financebackend.financebackend.service.impl;
+
+import com.financebackend.financebackend.domain.financeitem.FinanceItem;
+import com.financebackend.financebackend.dto.FinanceItemRequestDTO;
+import com.financebackend.financebackend.dto.FinanceItemResponseDTO;
+import com.financebackend.financebackend.persistence.mapper.FinanceItemMapper;
+import com.financebackend.financebackend.persistence.repository.FinanceItemRepository;
+import com.financebackend.financebackend.service.FinanceItemService;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.List;
+import java.util.UUID;
+
+@Service
+public class FinanceItemServiceImpl implements FinanceItemService {
+
+    private final FinanceItemRepository financeItemRepository;
+    private final FinanceItemMapper mapper;
+    private final JdbcClient jdbc;
+
+    public FinanceItemServiceImpl(FinanceItemRepository financeItemRepository, FinanceItemMapper mapper, JdbcClient jdbc) {
+        this.financeItemRepository = financeItemRepository;
+        this.mapper = mapper;
+        this.jdbc = jdbc;
+    }
+
+    @Override
+    @Transactional
+    public List<FinanceItemResponseDTO> createItem(UUID userId, FinanceItemRequestDTO request) {
+        bindUserForRowLevelSecurity(userId);
+        if (request.categoryId() != null) {
+            requireOwned("category", request.categoryId(), userId, "categoryId");
+        }
+
+        List<FinanceItem> items = FinanceItem.createInstallments(
+                userId, request.itemType(), request.categoryId(), request.amount(), request.currency(),
+                request.dueDate(), request.paidAt(), request.fixed(), request.installments(),
+                request.customProperties());
+
+        return financeItemRepository.saveAll(items.stream().map(mapper::toEntity).toList()).stream()
+                .map(mapper::toDomain)
+                .map(FinanceItemResponseDTO::from)
+                .toList();
+    }
+
+    /**
+     * Feeds the Postgres RLS policies (current_setting('app.user_id')); is_local=true scopes it to this transaction.
+     */
+    private void bindUserForRowLevelSecurity(UUID userId) {
+        jdbc.sql("select set_config('app.user_id', :userId, true)")
+                .param("userId", userId.toString())
+                .query()
+                .singleRow();
+    }
+
+    /**
+     * FK checks bypass RLS, so without this a user could attach another user's type/category id.
+     * Table names are internal constants, never user input.
+     */
+    private void requireOwned(String table, UUID id, UUID userId, String field) {
+        boolean owned = jdbc.sql("select exists(select 1 from " + table
+                        + " where id = :id and user_id = :userId and deleted_at is null)")
+                .param("id", id)
+                .param("userId", userId)
+                .query(Boolean.class)
+                .single();
+        if (!owned) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown " + field);
+        }
+    }
+}
