@@ -1,15 +1,9 @@
 package com.financebackend.financebackend.persistence.repository;
 
-import com.financebackend.financebackend.domain.financeitem.FinanceItem;
-import org.springframework.data.mongodb.repository.MongoRepository;
-import org.springframework.data.mongodb.repository.Query;
+import com.financebackend.financebackend.persistence.entity.FinanceItemEntity;
+import org.springframework.data.jpa.repository.JpaRepository;
 
-import java.util.List;
+import java.util.UUID;
 
-public interface FinanceItemRepository extends MongoRepository<FinanceItem, String> {
-
-    @Query("{name: '?0'}")
-    List<FinanceItem> findItemByCategory(String category);
-
-    FinanceItem findItemById(String id);
+public interface FinanceItemRepository extends JpaRepository<FinanceItemEntity, UUID> {
 }

@@ -3,17 +3,13 @@ package com.financebackend.financebackend.controller.auth;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.ResponseCookie;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseCookie;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
-import org.springframework.web.bind.annotation.CookieValue;
-import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.io.IOException;
@@ -29,6 +25,7 @@ import java.util.Map;
 @RequestMapping("/api/auth")
 public class AuthController {
 
+    private final RestClient restClient = RestClient.create();
     // Step 1: values read from application.yaml (which reads your .env)
     @Value("${app.keycloak.base-url}")
     private String keycloakBaseUrl;
@@ -52,15 +49,33 @@ public class AuthController {
     private String refreshCookieName;
     @Value("${app.keycloak.cookies.id-token}")
     private String idCookieName;
-
-    private final RestClient restClient = RestClient.create();
-
     @Value("${app.keycloak.cookie-secure}")
     private boolean cookieSecure;
     @Value("${app.keycloak.cookies.oauth-state}")
     private String stateCookieName;
     @Value("${app.keycloak.cookies.oauth-verifier}")
     private String verifierCookieName;
+
+    private static long seconds(Map<?, ?> tokens, String key, long fallback) {
+        return tokens.get(key) instanceof Number n && n.longValue() > 0 ? n.longValue() : fallback;
+    }
+
+    private static String randomString() {
+        byte[] bytes = new byte[32];
+        new SecureRandom().nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    // ---- helpers ----
+
+    private static String sha256(String value) {
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.US_ASCII));
+            return Base64.getUrlEncoder().withoutPadding().encodeToString(hash);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
 
     @GetMapping("/login")
     public void login(@RequestParam(required = false) String provider,
@@ -112,7 +127,7 @@ public class AuthController {
         }
         if (code == null || savedState == null || verifier == null
                 || !MessageDigest.isEqual(savedState.getBytes(StandardCharsets.UTF_8),
-                                          state == null ? new byte[0] : state.getBytes(StandardCharsets.UTF_8))) {
+                state == null ? new byte[0] : state.getBytes(StandardCharsets.UTF_8))) {
             redirectToLogin(res, "invalid_state");
             return;
         }
@@ -145,14 +160,8 @@ public class AuthController {
         res.sendRedirect(frontendUrl + frontendHomePath);
     }
 
-    // ---- helpers ----
-
     private void redirectToLogin(HttpServletResponse res, String error) throws IOException {
         res.sendRedirect(frontendUrl + frontendLoginPath + "?error=" + error);
-    }
-
-    private static long seconds(Map<?, ?> tokens, String key, long fallback) {
-        return tokens.get(key) instanceof Number n && n.longValue() > 0 ? n.longValue() : fallback;
     }
 
     private void addTokenCookie(HttpServletResponse res, String name, String value, long maxAgeSeconds, String path) {
@@ -177,20 +186,5 @@ public class AuthController {
                 .maxAge(Duration.ofMinutes(5))
                 .build();
         res.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
-    }
-
-    private static String randomString() {
-        byte[] bytes = new byte[32];
-        new SecureRandom().nextBytes(bytes);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-    }
-
-    private static String sha256(String value) {
-        try {
-            byte[] hash = MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.US_ASCII));
-            return Base64.getUrlEncoder().withoutPadding().encodeToString(hash);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
     }
 }

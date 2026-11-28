@@ -13,6 +13,41 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+    networks:
+      - backend
+
+  financetable-db:
+    image: postgres:16
+    ports:
+      - "5433:5432"
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: finance-table
+      # Admin/owner account (runs migrations, creates finance_user). The app must NOT use it.
+      POSTGRES_USER: ${FINANCE_DB_ADMIN_USER:?set FINANCE_DB_ADMIN_USER in .env}
+      POSTGRES_PASSWORD: ${FINANCE_DB_ADMIN_PASSWORD:?set FINANCE_DB_ADMIN_PASSWORD in .env}
+    volumes:
+      - finance_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${FINANCE_DB_ADMIN_USER} -d finance-table"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - backend
+
+  pgAdmin:
+    image: dpage/pgadmin4
+    ports:
+      - "8082:80"
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:-admin@admin.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:-admin}
+    volumes:
+      - pgadmin-data:/var/lib/pgadmin
+    networks:
+      - backend
 
   keycloak:
     build:
@@ -30,6 +65,8 @@ services:
     depends_on:
       keycloak-db:
         condition: service_healthy
+    networks:
+      - backend
 
 #  backend:
 #    build: .
@@ -38,7 +75,17 @@ services:
 #    ports:
 #      - "8080:8080"
 #    depends_on:
-#      - keycloak
+#      financetable-db:
+#        condition: service_healthy
+#      keycloak:
+#        condition: service_started
+#    networks:
+#      - backend
 
 volumes:
   keycloak_db_data:
+  finance_db_data:
+  pgadmin-data:
+
+networks:
+  backend:
