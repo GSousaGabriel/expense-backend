@@ -1,8 +1,10 @@
 package com.financebackend.financebackend.service.impl;
 
 import com.financebackend.financebackend.domain.financeitem.FinanceItem;
-import com.financebackend.financebackend.dto.FinanceItemRequestDTO;
+import com.financebackend.financebackend.dto.CreateFinanceItemRequestDTO;
 import com.financebackend.financebackend.dto.FinanceItemResponseDTO;
+import com.financebackend.financebackend.dto.UpdateFinanceItemRequestDTO;
+import com.financebackend.financebackend.persistence.entity.FinanceItemEntity;
 import com.financebackend.financebackend.persistence.mapper.FinanceItemMapper;
 import com.financebackend.financebackend.persistence.repository.FinanceItemRepository;
 import com.financebackend.financebackend.service.FinanceItemService;
@@ -12,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -30,21 +33,46 @@ public class FinanceItemServiceImpl implements FinanceItemService {
 
     @Override
     @Transactional
-    public List<FinanceItemResponseDTO> createItem(UUID userId, FinanceItemRequestDTO request) {
+    public FinanceItemResponseDTO createItem(UUID userId, CreateFinanceItemRequestDTO request) {
         bindUserForRowLevelSecurity(userId);
-        if (request.categoryId() != null) {
-            requireOwned("category", request.categoryId(), userId, "categoryId");
-        }
+        requireOwnedCategoryIfPresent(request.categoryId(), userId);
 
         List<FinanceItem> items = FinanceItem.createInstallments(
-                userId, request.itemType(), request.categoryId(), request.amount(), request.currency(),
-                request.dueDate(), request.paidAt(), request.fixed(), request.installments(),
+                userId, request.itemType(), request.categoryId(), request.itemValue(), request.currency(),
+                request.dueDate(), request.paid(), request.fixed(), request.installmentTotal(),
                 request.customProperties());
 
-        return financeItemRepository.saveAll(items.stream().map(mapper::toEntity).toList()).stream()
-                .map(mapper::toDomain)
-                .map(FinanceItemResponseDTO::from)
-                .toList();
+        List<FinanceItemEntity> saved = financeItemRepository.saveAll(items.stream().map(mapper::toEntity).toList());
+
+        return FinanceItemResponseDTO.from(mapper.toDomain(saved.getFirst()));
+    }
+
+    @Override
+    @Transactional
+    public FinanceItemResponseDTO updateItem(UUID userId, UUID itemId, UpdateFinanceItemRequestDTO request) {
+        bindUserForRowLevelSecurity(userId);
+
+        FinanceItemEntity item = financeItemRepository.findByIdAndUserIdAndDeletedAtIsNull(itemId, userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Item not found"));
+        requireOwnedCategoryIfPresent(request.categoryId(), userId);
+
+        mapper.applyUpdate(item, request);
+        item.setPaidAt(resolvePaidAt(request.paid(), item.getPaidAt()));
+
+        return FinanceItemResponseDTO.from(mapper.toDomain(item));
+    }
+
+    private Instant resolvePaidAt(boolean paid, Instant currentPaidAt) {
+        if (!paid) {
+            return null;
+        }
+        return currentPaidAt != null ? currentPaidAt : Instant.now();
+    }
+
+    private void requireOwnedCategoryIfPresent(UUID categoryId, UUID userId) {
+        if (categoryId != null) {
+            requireOwned("category", categoryId, userId, "categoryId");
+        }
     }
 
     /**
@@ -58,7 +86,7 @@ public class FinanceItemServiceImpl implements FinanceItemService {
     }
 
     /**
-     * FK checks bypass RLS, so without this a user could attach another user's type/category id.
+     * FK checks bypass RLS, so without this a user could attach another user's category id.
      * Table names are internal constants, never user input.
      */
     private void requireOwned(String table, UUID id, UUID userId, String field) {

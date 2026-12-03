@@ -13,20 +13,21 @@ public record FinanceItemResponseDTO(
         UUID id,
         ItemType itemType,
         UUID categoryId,
-        BigDecimal amount,
+        BigDecimal itemValue,
         String currency,
         LocalDate dueDate,
-        Instant paidAt,
+        boolean paid,
         boolean fixed,
-        UUID installmentGroupId,
         int installmentNumber,
         int installmentTotal,
         Map<String, Object> customProperties
 ) {
     public static FinanceItemResponseDTO from(FinanceItem e) {
+        boolean isPaid = e.paidAt() != null;
+
         return new FinanceItemResponseDTO(
-                e.id(), e.itemType(), e.categoryId(), e.amount(), e.currency(),
-                e.dueDate(), e.paidAt(), e.fixed(), e.installmentGroupId(),
+                e.id(), e.itemType(), e.categoryId(), e.itemValue(), e.currency(),
+                e.dueDate(), isPaid, e.fixed(),
                 e.installmentNumber(), e.installmentTotal(), e.customProperties());
     }
 }

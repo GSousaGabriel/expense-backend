@@ -25,7 +25,7 @@ CREATE TABLE finance_item (
                               user_id              uuid NOT NULL,
                               item_type            varchar(10) NOT NULL,
                               category_id          uuid REFERENCES category(id) ON DELETE SET NULL,
-                              amount               numeric(14,2) NOT NULL,
+                              item_value           numeric(14,2) NOT NULL,
                               currency             char(3) NOT NULL DEFAULT 'BRL',
                               due_date             date NOT NULL,
                               paid_at              timestamptz,
@@ -39,7 +39,7 @@ CREATE TABLE finance_item (
                               deleted_at           timestamptz,
 
                               CONSTRAINT item_type_valid        CHECK (item_type IN ('EXPENSE', 'INCOME')),
-                              CONSTRAINT amount_positive        CHECK (amount > 0),
+                              CONSTRAINT item_value_positive    CHECK (item_value > 0),
                               CONSTRAINT installment_number_pos CHECK (installment_number > 0),
                               CONSTRAINT installment_total_pos  CHECK (installment_total > 0),
                               CONSTRAINT installment_order      CHECK (installment_number <= installment_total),

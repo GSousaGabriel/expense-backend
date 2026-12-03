@@ -35,8 +35,8 @@ public class FinanceItemEntity {
     @Column(name = "category_id")
     private UUID categoryId;
 
-    @Column(name = "amount", nullable = false, precision = 14, scale = 2)
-    private BigDecimal amount;
+    @Column(name = "item_value", nullable = false, precision = 14, scale = 2)
+    private BigDecimal itemValue;
 
     @JdbcTypeCode(SqlTypes.CHAR)
     @Column(name = "currency", nullable = false, length = 3)
