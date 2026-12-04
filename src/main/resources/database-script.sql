@@ -36,7 +36,6 @@ CREATE TABLE finance_item (
                               custom_properties    jsonb NOT NULL DEFAULT '{}'::jsonb,
                               created_at           timestamptz NOT NULL DEFAULT now(),
                               updated_at           timestamptz NOT NULL DEFAULT now(),
-                              deleted_at           timestamptz,
 
                               CONSTRAINT item_type_valid        CHECK (item_type IN ('EXPENSE', 'INCOME')),
                               CONSTRAINT item_value_positive    CHECK (item_value > 0),
@@ -48,14 +47,14 @@ CREATE TABLE finance_item (
 );
 
 CREATE INDEX finance_item_user_due_idx
-    ON finance_item (user_id, due_date DESC) WHERE deleted_at IS NULL;
+    ON finance_item (user_id, due_date DESC);
 CREATE INDEX finance_item_user_category_idx
-    ON finance_item (user_id, category_id) WHERE deleted_at IS NULL;
+    ON finance_item (user_id, category_id);
 
--- Siblings of one purchase; partial so soft-deleted installments don't block re-creating the same number.
+-- Siblings of one purchase: each installment number appears once per group.
 CREATE UNIQUE INDEX finance_item_installment_uq
     ON finance_item (installment_group_id, installment_number)
-    WHERE installment_group_id IS NOT NULL AND deleted_at IS NULL;
+    WHERE installment_group_id IS NOT NULL;
 CREATE INDEX finance_item_group_idx
     ON finance_item (installment_group_id) WHERE installment_group_id IS NOT NULL;
 
@@ -112,7 +111,7 @@ REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA public TO finance_user;
 
 GRANT SELECT ON item_type TO finance_user;                           -- admin-managed, read only
-GRANT SELECT, INSERT, UPDATE ON category TO finance_user;            -- soft delete only
+GRANT SELECT, INSERT, UPDATE ON category TO finance_user;            -- soft delete only (category keeps deleted_at)
 GRANT SELECT, INSERT, UPDATE, DELETE ON finance_item TO finance_user;
 
 -- Login user: run once per server, by hand, so no password is stored in this file.

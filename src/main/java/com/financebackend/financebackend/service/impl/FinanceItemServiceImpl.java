@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.UUID;
 
@@ -29,6 +30,18 @@ public class FinanceItemServiceImpl implements FinanceItemService {
         this.financeItemRepository = financeItemRepository;
         this.mapper = mapper;
         this.jdbc = jdbc;
+    }
+
+    @Override
+    @Transactional
+    public List<FinanceItemResponseDTO> findAllByMonth(UUID userId, YearMonth period) {
+        bindUserForRowLevelSecurity(userId);
+        return financeItemRepository
+                .findAllByUserIdAndPeriod(userId, period.getMonthValue(), period.getYear())
+                .stream()
+                .map(mapper::toDomain)
+                .map(FinanceItemResponseDTO::from)
+                .toList();
     }
 
     @Override
@@ -52,7 +65,7 @@ public class FinanceItemServiceImpl implements FinanceItemService {
     public FinanceItemResponseDTO updateItem(UUID userId, UUID itemId, UpdateFinanceItemRequestDTO request) {
         bindUserForRowLevelSecurity(userId);
 
-        FinanceItemEntity item = financeItemRepository.findByIdAndUserIdAndDeletedAtIsNull(itemId, userId)
+        FinanceItemEntity item = financeItemRepository.findByIdAndUserId(itemId, userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Item not found"));
         requireOwnedCategoryIfPresent(request.categoryId(), userId);
 
@@ -60,6 +73,15 @@ public class FinanceItemServiceImpl implements FinanceItemService {
         item.setPaidAt(resolvePaidAt(request.paid(), item.getPaidAt()));
 
         return FinanceItemResponseDTO.from(mapper.toDomain(item));
+    }
+
+    @Override
+    @Transactional
+    public void deleteItem(UUID userId, UUID itemId) {
+        bindUserForRowLevelSecurity(userId);
+        FinanceItemEntity item = financeItemRepository.findByIdAndUserId(itemId, userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Item not found"));
+        financeItemRepository.delete(item);
     }
 
     private Instant resolvePaidAt(boolean paid, Instant currentPaidAt) {

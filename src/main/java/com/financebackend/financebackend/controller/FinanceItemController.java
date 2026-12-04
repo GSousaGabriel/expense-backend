@@ -12,6 +12,8 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
+import java.time.YearMonth;
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -22,6 +24,15 @@ public class FinanceItemController {
 
     public FinanceItemController(FinanceItemService financeItemService) {
         this.financeItemService = financeItemService;
+    }
+
+    @GetMapping
+    public ResponseEntity<List<FinanceItemResponseDTO>> findAll(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam("period") YearMonth period
+    ){
+        UUID currentUser = currentUserId(jwt);
+        return ResponseEntity.ok(financeItemService.findAllByMonth(currentUser, period));
     }
 
     @PostMapping
@@ -40,6 +51,15 @@ public class FinanceItemController {
             @PathVariable UUID id,
             @RequestBody @Valid UpdateFinanceItemRequestDTO request) {
         return ResponseEntity.ok(financeItemService.updateItem(currentUserId(jwt), id, request));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteItem(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID id
+    ){
+        financeItemService.deleteItem(currentUserId(jwt), id);
+        return ResponseEntity.ok().build();
     }
 
     /** Keycloak user id ("sub" claim). */
